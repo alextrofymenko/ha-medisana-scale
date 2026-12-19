@@ -90,6 +90,27 @@ Two things commonly trip people up on first use:
 
 **3. Past weighings show in the history chart on the hour they were taken.** Every sync writes the readings the scale has stored into the long-term statistics of each per-user sensor with a numeric value. Home Assistant's history chart draws a sensor's past from those statistics. So weighings from before you set up the integration appear on their own dates.
 
+## An event for every reading
+
+Each sync fires a `medisana_readings` event with every reading the scale sent, including weighings it stored days ago. Each reading carries the time the scale took it, so an automation can store it on its own date. The sensors can't do that: they show only the newest reading, and Home Assistant stamps a state with the moment it changes.
+
+```yaml
+event_type: medisana_readings
+data:
+  address: a4:c1:38:00:00:00
+  readings:                 # oldest first
+    - user_id: 2            # the scale's user slot
+      timestamp: 1767268800 # Unix seconds, from the scale's clock
+      weight_kg: 88.8
+      bmi: 26.2             # empty when the slot's profile has no height
+      fat_pct: 25.5         # 0 when the scale couldn't measure it
+      water_pct: 52.2
+      muscle_pct: 35.5
+      bone_pct: 3.3
+```
+
+Readings without a time, or stamped in the future, are left out. Every sync repeats the scale's stored history, so the same readings arrive again. A store that keys a reading on its slot and time, such as InfluxDB, overwrites them instead of adding copies. An automation that stores readings per person should map the slots it knows and skip the rest.
+
 ## Entities
 
 Each configured scale produces one top-level **Medisana scale** device (the hardware) and up to eight **per-user sub-devices** (one per scale user slot 1–8). The per-user sub-devices are **created lazily** — a user 1 device only appears the first time the scale attributes a weighing to slot 1. Unused slots never clutter your Devices page.

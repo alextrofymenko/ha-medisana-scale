@@ -26,6 +26,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .const import ADVERTISEMENT_TO_SESSION_DELAY_SECONDS, DOMAIN, SERVICE_UUID
+from .events import EVENT_READINGS, readings_event
 from .parser import UserMeasurement
 from .scale import MedisanaScaleSession
 from .selection import newer_than, newest
@@ -306,6 +307,9 @@ class MedisanaBSCoordinator:
             self._latest_any = overall.timestamp
             _notify(self._newest_listeners, overall)
         _notify(self._sync_listeners, measurements)
+        self.hass.bus.async_fire(
+            EVENT_READINGS, readings_event(self.address, measurements, int(time.time()))
+        )
         if current:
             await self._store.async_save(
                 {
